@@ -1,0 +1,598 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#031210">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<title>2027 Planner</title>
+<style>
+/* Layout idea: fixed aurora canvas behind everything, glass sidebar left (bottom bar on phones), one scrolling column of frosted cards. */
+:root{
+  --bg:#031210; --glass:rgba(255,255,255,.065); --glass2:rgba(255,255,255,.11); --line:rgba(190,255,225,.16);
+  --fg:#eef8f3; --mute:rgba(226,246,236,.72); --dim:rgba(226,246,236,.52);
+  --g:#5dffb0; --g2:#27d9a0; --glow:0 0 18px rgba(93,255,176,.45); --warn:#ffd36b; --bad:#ff7a8a;
+  --sans:-apple-system,BlinkMacSystemFont,"SF Pro Display","SF Pro Text","Segoe UI",Inter,Roboto,system-ui,sans-serif;
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;min-height:100%;background:var(--bg);color:var(--fg);font-family:var(--sans);font-size:16px;line-height:1.4;-webkit-font-smoothing:antialiased;font-variant-numeric:tabular-nums}
+#bg{position:fixed;inset:0;width:100vw;height:100vh;z-index:0;display:block}
+#app{position:relative;z-index:1;min-height:100vh;padding-left:92px}
+nav#side{position:fixed;left:14px;top:14px;bottom:14px;width:64px;z-index:20;display:flex;flex-direction:column;align-items:center;gap:6px;padding:14px 6px;border-radius:24px;background:var(--glass);border:1px solid var(--line);-webkit-backdrop-filter:blur(22px) saturate(150%);backdrop-filter:blur(22px) saturate(150%)}
+nav#side .logo{font-weight:800;font-size:13px;color:var(--g);letter-spacing:.5px;margin-bottom:10px;text-shadow:var(--glow)}
+nav#side button{width:50px;height:50px;border:0;border-radius:16px;background:none;color:var(--dim);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;cursor:pointer;font:600 9.5px var(--sans)}
+nav#side button svg{width:22px;height:22px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+nav#side button:hover{color:var(--fg)}
+nav#side button.on{color:var(--g);background:rgba(93,255,176,.13);box-shadow:inset 0 0 0 1px rgba(93,255,176,.35),var(--glow)}
+nav#side .sp{flex:1}
+main{max-width:1180px;margin:0 auto;padding:max(22px,env(safe-area-inset-top)) 22px 40px}
+.top h1{font-size:clamp(26px,4.4vw,40px);font-weight:700;letter-spacing:-.8px;margin:0}
+.top h1 span{color:var(--g);text-shadow:var(--glow)}
+.top .date{color:var(--mute);margin:2px 0 16px;font-size:15px}
+.planbox{display:flex;gap:10px;padding:8px;border-radius:22px;background:var(--glass2);border:1px solid var(--line);-webkit-backdrop-filter:blur(22px);backdrop-filter:blur(22px);box-shadow:0 10px 40px rgba(0,0,0,.35)}
+.planbox input{flex:1;min-width:0;background:none;border:0;outline:0;color:var(--fg);font:500 18px var(--sans);padding:12px 14px}
+.planbox input::placeholder{color:var(--dim)}
+.planbox:focus-within{border-color:rgba(93,255,176,.55);box-shadow:0 10px 40px rgba(0,0,0,.35),var(--glow)}
+.hint{color:var(--dim);font-size:13px;margin:8px 4px 18px;min-height:18px}
+.btn{border:1px solid var(--line);background:var(--glass2);color:var(--fg);border-radius:14px;padding:10px 16px;font:600 15px var(--sans);cursor:pointer;min-height:44px}
+.btn:hover{border-color:rgba(93,255,176,.5)}
+.btn.pri{background:linear-gradient(135deg,#5dffb0,#27d9a0);color:#03221a;border-color:transparent;box-shadow:var(--glow)}
+.btn.sm{min-height:34px;padding:6px 12px;font-size:13px;border-radius:11px}
+.btn.ghost{background:none}
+.btn.bad{color:var(--bad)}
+.grid{display:grid;grid-template-columns:1.25fr 1fr;gap:16px}
+.col{display:flex;flex-direction:column;gap:16px;min-width:0}
+.card{padding:18px;border-radius:24px;background:var(--glass);border:1px solid var(--line);-webkit-backdrop-filter:blur(20px) saturate(140%);backdrop-filter:blur(20px) saturate(140%);box-shadow:0 12px 40px rgba(0,0,0,.28);min-width:0}
+.card h2{margin:0 0 12px;font-size:16px;font-weight:700;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.card h2 small{font-weight:500;color:var(--dim);font-size:13px}
+.card h2 .sp{flex:1}
+input,select,textarea{font:500 16px var(--sans);color:var(--fg);background:rgba(0,0,0,.28);border:1px solid var(--line);border-radius:12px;padding:9px 11px;min-width:0;outline:0}
+input:focus,select:focus{border-color:rgba(93,255,176,.6)}
+select option{background:#0a1d19;color:#eef8f3}
+input[type=checkbox]{appearance:none;-webkit-appearance:none;width:24px;height:24px;border-radius:8px;border:1.5px solid rgba(190,255,225,.4);background:rgba(0,0,0,.25);padding:0;cursor:pointer;flex:none;display:inline-grid;place-content:center}
+input[type=checkbox]:checked{background:var(--g);border-color:var(--g);box-shadow:var(--glow)}
+input[type=checkbox]:checked::after{content:"";width:6px;height:11px;border:solid #03221a;border-width:0 2.5px 2.5px 0;transform:rotate(45deg) translate(-1px,-1px)}
+.row{display:flex;align-items:center;gap:10px}
+.muted{color:var(--dim)}
+.task{display:flex;align-items:center;gap:12px;padding:11px 4px;border-top:1px solid rgba(190,255,225,.09)}
+.task:first-child{border-top:0}
+.task .tm{width:98px;flex:none;color:var(--g);font-weight:600;font-size:14px}
+.task .tm.none{color:var(--dim)}
+.task .tx{flex:1;min-width:0;overflow-wrap:anywhere;cursor:text}
+.task.done .tx{text-decoration:line-through;color:var(--dim)}
+.task .ic{opacity:.0;transition:opacity .15s}
+.task:hover .ic,.task:focus-within .ic{opacity:1}
+@media(hover:none){.task .ic{opacity:.7}}
+.ic{border:0;background:none;color:var(--dim);font-size:18px;cursor:pointer;padding:6px;border-radius:8px}
+.edit{display:flex;flex-wrap:wrap;gap:8px;padding:10px 0;align-items:center}
+.edit input[type=text]{flex:1 1 200px}
+.empty{color:var(--dim);padding:14px 4px;font-size:14.5px}
+.seg{display:inline-flex;padding:3px;border-radius:13px;background:rgba(0,0,0,.28);border:1px solid var(--line);gap:2px}
+.seg button{border:0;background:none;color:var(--mute);padding:7px 14px;border-radius:10px;font:600 13.5px var(--sans);cursor:pointer;min-height:34px}
+.seg button.on{background:rgba(93,255,176,.18);color:var(--g)}
+.bar{height:10px;border-radius:99px;background:rgba(255,255,255,.09);overflow:hidden}
+.bar i{display:block;height:100%;border-radius:99px;background:linear-gradient(90deg,#27d9a0,#5dffb0);box-shadow:var(--glow);transition:width .4s}
+.big{font-size:34px;font-weight:700;letter-spacing:-1px}
+.big small{font-size:15px;color:var(--dim);font-weight:500;letter-spacing:0}
+/* water */
+.water{display:flex;align-items:center;gap:18px}
+.water svg{width:92px;height:120px;flex:none;cursor:pointer;filter:drop-shadow(0 0 14px rgba(93,255,176,.25))}
+.water .btns{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+/* habits */
+.habit{display:flex;align-items:center;gap:12px;padding:10px 0;border-top:1px solid rgba(190,255,225,.09)}
+.habit:first-of-type{border-top:0}
+.habit .nm{flex:1;min-width:0;overflow-wrap:anywhere}
+.habit .st{font-size:12.5px;color:var(--warn);white-space:nowrap}
+.dots{display:flex;gap:4px;flex-wrap:wrap}
+.dots i{flex:none;width:11px;height:11px;border-radius:50%;background:rgba(255,255,255,.1);cursor:pointer;display:block}
+.dots i.on{background:var(--g);box-shadow:0 0 8px rgba(93,255,176,.6)}
+.dots i.t{outline:1.5px solid rgba(255,255,255,.55);outline-offset:1px}
+/* week */
+.wk{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:10px}
+.wd{padding:12px;border-radius:18px;background:var(--glass);border:1px solid var(--line);min-height:210px;display:flex;flex-direction:column;gap:6px;-webkit-backdrop-filter:blur(16px);backdrop-filter:blur(16px)}
+.wd.today{border-color:rgba(93,255,176,.6);box-shadow:var(--glow)}
+.wd.over{background:rgba(93,255,176,.14)}
+.wd h3{margin:0;font-size:13px;color:var(--mute);font-weight:700;text-transform:uppercase;letter-spacing:.8px;cursor:pointer}
+.wd h3 b{display:block;font-size:22px;color:var(--fg);letter-spacing:-.5px;text-transform:none}
+.wt{display:flex;gap:7px;align-items:flex-start;padding:7px 8px;border-radius:11px;background:rgba(0,0,0,.25);font-size:13.5px;cursor:grab}
+.wt.done .x{text-decoration:line-through;color:var(--dim)}
+.wt input[type=checkbox]{width:18px;height:18px;border-radius:6px;margin-top:1px}
+.wt .x{flex:1;min-width:0;overflow-wrap:anywhere}
+.wt .t{display:block;color:var(--g);font-size:11.5px;font-weight:600}
+.wd .add{width:100%;font-size:14px;padding:7px 9px;margin-top:auto}
+.mo{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px}
+.mo .h{text-align:center;color:var(--dim);font-size:12px;font-weight:700;padding:4px}
+.mc{min-height:78px;padding:7px;border-radius:13px;background:var(--glass);border:1px solid rgba(190,255,225,.1);cursor:pointer;font-size:12px;overflow:hidden}
+.mc.out{opacity:.4}.mc.today{border-color:rgba(93,255,176,.7);box-shadow:var(--glow)}
+.mc b{display:block;font-size:14px;margin-bottom:3px}
+.mc span{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--mute);margin-top:1px}
+.mc span.d{text-decoration:line-through;color:var(--dim)}
+/* workouts */
+table.ex{width:100%;border-collapse:collapse;table-layout:fixed}
+table.ex th{font-size:11.5px;color:var(--dim);text-transform:uppercase;letter-spacing:.8px;text-align:left;padding:4px 4px 6px;font-weight:700}
+table.ex td{padding:5px 3px;vertical-align:top}
+table.ex input[type=text],table.ex input[type=number],table.ex select{width:100%;padding:8px 8px;font-size:16px}
+table.ex select{margin-top:5px;font-size:13px;padding:5px 6px;color:var(--mute)}
+table.ex td.ck{text-align:center;vertical-align:middle}
+.ss{padding:6px 0 4px}
+.ss+.ss{margin-top:8px;border-top:1.5px solid rgba(93,255,176,.4);box-shadow:0 -6px 12px -10px rgba(93,255,176,.7);padding-top:12px}
+.figs{display:flex;gap:6px;justify-content:center}
+.figs svg{width:46%;max-width:190px;height:auto}
+.m{fill:rgba(255,255,255,.07);stroke:rgba(190,255,225,.22);stroke-width:.8;transition:fill .3s}
+.m.plan{fill:rgba(93,255,176,.14)}
+.m.on{fill:#5dffb0;stroke:#b8ffe0;filter:drop-shadow(0 0 5px rgba(93,255,176,.9))}
+.body{fill:rgba(255,255,255,.04);stroke:rgba(190,255,225,.18);stroke-width:.8}
+.figlab{text-align:center;font-size:12px;color:var(--dim);margin-top:2px;display:flex;justify-content:space-around}
+table.mw{width:100%;border-collapse:collapse;font-size:13.5px}
+table.mw td,table.mw th{padding:6px 4px;text-align:center;border-top:1px solid rgba(190,255,225,.08)}
+table.mw th{font-size:11.5px;color:var(--dim);font-weight:700;border-top:0}
+table.mw td:first-child{text-align:left;color:var(--mute);text-transform:capitalize}
+.cell{display:inline-block;width:14px;height:14px;border-radius:50%;background:rgba(255,255,255,.08)}
+.cell.on{background:var(--g);box-shadow:0 0 8px rgba(93,255,176,.7)}
+.cell.plan{background:rgba(93,255,176,.28)}
+/* goals */
+.goal{padding:14px 0;border-top:1px solid rgba(190,255,225,.09)}
+.goal:first-of-type{border-top:0}
+.ms{display:flex;gap:10px;align-items:center;padding:5px 0;font-size:14.5px}
+.ms.d span{text-decoration:line-through;color:var(--dim)}
+.form{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.form input[type=text]{flex:1 1 180px}
+.set{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.set label{display:block;font-size:13px;color:var(--mute);margin-bottom:5px}
+.set input,.set select{width:100%}
+.set .full{grid-column:1/-1}
+.toast{position:fixed;left:50%;bottom:calc(86px + env(safe-area-inset-bottom));transform:translateX(-50%) translateY(20px);opacity:0;pointer-events:none;background:rgba(10,36,30,.92);border:1px solid rgba(93,255,176,.5);color:var(--fg);padding:11px 18px;border-radius:14px;z-index:50;transition:.25s;box-shadow:var(--glow);max-width:90vw;font-size:14.5px}
+.toast.on{opacity:1;transform:translateX(-50%) translateY(0)}
+.spin{display:inline-block;width:14px;height:14px;border:2px solid rgba(93,255,176,.3);border-top-color:var(--g);border-radius:50%;animation:sp .8s linear infinite;vertical-align:-2px;margin-right:6px}
+@keyframes sp{to{transform:rotate(360deg)}}
+:focus-visible{outline:2px solid var(--g);outline-offset:2px}
+@media(min-width:1001px){.grid.g3{grid-template-columns:1fr 1fr}.grid.g3>.col:last-child{grid-column:1/-1}}
+@media(min-width:1100px){
+  #app{padding-left:248px}
+  nav#side{width:216px;align-items:stretch;padding:20px 12px}
+  nav#side .logo{font-size:22px;padding:0 12px 10px;margin-bottom:6px}
+  nav#side button{width:100%;height:48px;flex-direction:row;justify-content:flex-start;gap:12px;padding:0 14px;font-size:15px;border-radius:14px}
+  nav#side button svg{width:22px;height:22px}
+  main{max-width:1560px;padding-top:30px}
+  .wd{min-height:300px}
+}
+@media(min-width:1350px){.grid.g3{grid-template-columns:repeat(3,minmax(0,1fr))}.grid.g3>.col:last-child{grid-column:auto}}
+.dstrip{display:none}
+@media(max-width:1000px){.grid{grid-template-columns:1fr}.wk{grid-template-columns:repeat(2,minmax(0,1fr))}.wd{min-height:0}}
+@media(max-width:760px){
+  #app{padding-left:0;padding-bottom:84px}
+  nav#side{left:10px;right:10px;top:auto;bottom:max(10px,env(safe-area-inset-bottom));width:auto;height:66px;flex-direction:row;justify-content:space-around;padding:6px 8px;border-radius:22px}
+  nav#side .logo,nav#side .sp{display:none}
+  nav#side button{width:52px;height:52px}
+  main{padding:max(16px,env(safe-area-inset-top)) 14px 24px}
+  .planbox input{font-size:16px;padding:10px}.planbox .btn{padding:8px 12px}
+  .task .tm{width:74px}
+  .btn.sm{min-height:36px}
+  .dsk{display:none}.card .row>span[style*='flex:1']{display:none}
+  .wk{grid-template-columns:1fr}.wk .wd:not(.sel){display:none}.wd{min-height:240px}
+  .dstrip{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;margin-bottom:12px}
+  .dstrip button{border:1px solid var(--line);background:var(--glass);color:var(--mute);border-radius:14px;padding:8px 0;font:600 11px var(--sans);display:flex;flex-direction:column;align-items:center;gap:2px;min-height:56px;cursor:pointer}
+  .dstrip button b{font-size:18px;color:var(--fg)}
+  .dstrip button i{width:5px;height:5px;border-radius:50%;background:transparent}
+  .dstrip button i.has{background:var(--g)}
+  .dstrip button.on{background:rgba(93,255,176,.16);border-color:rgba(93,255,176,.6);box-shadow:var(--glow)}
+  .dstrip button.on b{color:var(--g)}
+  .card{border-radius:22px;padding:16px}
+  .task .tm{width:62px;font-size:13px}
+  .set{grid-template-columns:1fr}
+  .mc{min-height:56px;padding:4px;font-size:10.5px}.mc span{display:none}.mc b{font-size:13px}.mc.has b::after{content:" •";color:var(--g)}
+}
+@media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+</style>
+</head>
+<body>
+<canvas id="bg" aria-hidden="true"></canvas>
+<div id="app">
+  <nav id="side" aria-label="Sections"></nav>
+  <main>
+    <div class="top">
+      <h1 id="greet"></h1>
+      <div class="date" id="dateline"></div>
+      <form class="planbox" id="planform" autocomplete="off">
+        <input id="plan" type="text" placeholder="Type your day in one sentence…" size="10" aria-label="Type your day in one sentence" enterkeyhint="go">
+        <button class="btn pri" id="planbtn" type="submit">Plan<span class="dsk"> day</span></button>
+      </form>
+      <div class="hint" id="hint"></div>
+    </div>
+    <div id="view"></div>
+  </main>
+</div>
+<div class="toast" id="toast" role="status"></div>
+<input type="file" id="imp" accept="application/json,.json" hidden>
+<datalist id="exlist"></datalist>
+
+<script>
+(function(){
+'use strict';
+/* ---------- helpers ---------- */
+const $ = s => document.querySelector(s);
+const h = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const pad = n => String(n).padStart(2, '0');
+const ymd = d => d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate());
+const pd = s => new Date(s + 'T12:00:00');
+const addDays = (d, n) => { const x = new Date(d); x.setDate(x.getDate() + n); return x; };
+const weekStart = d => addDays(d, -((d.getDay() + 6) % 7));
+const uid = () => Math.random().toString(36).slice(2, 9) + Date.now().toString(36).slice(-3);
+const TODAY = () => ymd(new Date());
+const fmt = (d, o) => d.toLocaleDateString(undefined, o);
+const tm12 = t => { if (!t) return ''; const [H, M] = t.split(':').map(Number); return ((H % 12) || 12) + (M ? ':' + pad(M) : '') + ' ' + (H < 12 ? 'AM' : 'PM'); };
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+
+/* ---------- state ---------- */
+const KEY = 'planner2027.v1', KEYAPI = 'planner2027.apikey';
+const DEF = () => ({
+  v: 1, tasks: {}, workouts: {}, water: {}, hlog: {}, nutri: {},
+  habits: ['Morning prayer', 'Morning message sent', 'Workout', '1 gallon water', 'Protein goal', 'Read 10 pages'].map(n => ({ id: uid(), name: n })),
+  goals: [{ id: uid(), title: 'Reach 195 lb', due: '2027-03-31', pct: 0, ms: [{ id: uid(), t: 'Under 215 lb', done: false }, { id: uid(), t: 'Under 205 lb', done: false }, { id: uid(), t: '195 lb', done: false }] }],
+  set: { name: 'Mark', model: 'claude-haiku-5-5', waterGoal: 128, waterStep: 8, calGoal: 2300, proGoal: 195 }
+});
+let S;
+function load() {
+  try { const r = JSON.parse(localStorage.getItem(KEY)); S = r && r.v ? Object.assign(DEF(), r) : DEF(); } catch (e) { S = DEF(); }
+  S.set = Object.assign(DEF().set, S.set || {});
+}
+function save() { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { toast('Storage is full or blocked. Export a backup.'); } }
+load();
+const ui = { view: 'today', sel: TODAY(), wmode: 'week', edit: null, timer: null };
+
+function toast(m) { const t = $('#toast'); t.textContent = m; t.classList.add('on'); clearTimeout(toast.t); toast.t = setTimeout(() => t.classList.remove('on'), 2600); }
+
+/* ---------- background: aurora over a mountain, drawn on a canvas ---------- */
+function rng(seed) { return () => { seed |= 0; seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+function drawBg() {
+  const c = $('#bg'), dpr = Math.min(window.devicePixelRatio || 1, 2), w = window.innerWidth, hh = window.innerHeight;
+  c.width = w * dpr; c.height = hh * dpr; const x = c.getContext('2d'); x.setTransform(dpr, 0, 0, dpr, 0, 0);
+  let g = x.createLinearGradient(0, 0, 0, hh); g.addColorStop(0, '#01060d'); g.addColorStop(.5, '#04201d'); g.addColorStop(1, '#021210');
+  x.fillStyle = g; x.fillRect(0, 0, w, hh);
+  const r = rng(27);
+  for (let i = 0; i < 240; i++) { x.fillStyle = 'rgba(255,255,255,' + (.15 + r() * .6).toFixed(2) + ')'; const s = r() < .08 ? 1.8 : 1; x.fillRect(r() * w, r() * hh * .62, s, s); }
+  for (let L = 0; L < 3; L++) {
+    for (let px = 0; px < w; px += 2) {
+      const base = hh * (.36 + .06 * L) + Math.sin(px * .004 + L * 2) * hh * .06 + Math.sin(px * .011 + L) * hh * .022;
+      const ht = hh * (.26 + .1 * Math.sin(px * .006 + L * 1.7));
+      const a = (.07 + .09 * (Math.sin(px * .02 + L * 3) + 1) / 2) * (L === 1 ? 1.25 : 1);
+      const top = base - ht, gr = x.createLinearGradient(0, top, 0, base + hh * .03);
+      gr.addColorStop(0, 'rgba(60,220,255,0)'); gr.addColorStop(.7, 'rgba(70,255,170,' + a.toFixed(3) + ')'); gr.addColorStop(.92, 'rgba(160,255,200,' + (a * 1.6).toFixed(3) + ')'); gr.addColorStop(1, 'rgba(70,255,170,0)');
+      x.fillStyle = gr; x.fillRect(px, top, 2.4, ht + hh * .03);
+    }
+  }
+  function ridge(seed, baseY, amp, peakX, peakH, fill, edge) {
+    const rr = rng(seed), n = Math.ceil(w / 6) + 2, pts = []; let n1 = 0;
+    for (let i = 0; i <= n; i++) {
+      const fx = i / n; n1 += (rr() - .5) * .5; n1 *= .92;
+      const pk = Math.max(0, 1 - Math.abs(fx - peakX) / .38); const y = baseY - peakH * Math.pow(pk, 1.25) - amp * (.5 + n1 * 1.4) - Math.sin(fx * 14 + seed) * amp * .12;
+      pts.push([fx * w, y]);
+    }
+    x.beginPath(); x.moveTo(0, hh); pts.forEach(p => x.lineTo(p[0], p[1])); x.lineTo(w, hh); x.closePath(); x.fillStyle = fill(baseY - peakH); x.fill();
+    x.beginPath(); pts.forEach((p, i) => i ? x.lineTo(p[0], p[1]) : x.moveTo(p[0], p[1])); x.strokeStyle = edge; x.lineWidth = 1.2; x.stroke();
+  }
+  ridge(5, hh * .86, hh * .05, .30, hh * .2, t => { const q = x.createLinearGradient(0, t, 0, hh); q.addColorStop(0, '#12413c'); q.addColorStop(1, '#04100f'); return q; }, 'rgba(140,255,210,.14)');
+  ridge(11, hh * .93, hh * .045, .66, hh * .4, t => { const q = x.createLinearGradient(0, t, 0, hh); q.addColorStop(0, '#0c302d'); q.addColorStop(.35, '#051514'); q.addColorStop(1, '#010605'); return q; }, 'rgba(190,255,230,.42)');
+  g = x.createRadialGradient(w / 2, hh / 2, Math.min(w, hh) * .3, w / 2, hh / 2, Math.max(w, hh) * .8); g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(1, 'rgba(0,0,0,.5)'); x.fillStyle = g; x.fillRect(0, 0, w, hh);
+}
+let rz; window.addEventListener('resize', () => { clearTimeout(rz); rz = setTimeout(drawBg, 200); });
+
+/* ---------- day-sentence parser (built in, no key needed) ---------- */
+const MORN = /\b(gym|workout|lift|run|jog|breakfast|pray|prayer|wake|coffee|mass|church|stretch|walk)\b/i, EVE = /\b(dinner|supper|tonight|movie|date night|date|drinks|bed|night)\b/i;
+function to24(hr, mi, ap, ctx) {
+  hr = +hr; mi = +(mi || 0);
+  if (ap) { ap = ap.toLowerCase(); if (ap === 'pm' && hr < 12) hr += 12; if (ap === 'am' && hr === 12) hr = 0; }
+  else if (hr < 12) { if (EVE.test(ctx)) hr += 12; else if (MORN.test(ctx)) { /* stay AM */ } else if (hr >= 1 && hr <= 6) hr += 12; }
+  return pad(clamp(hr, 0, 23)) + ':' + pad(clamp(mi, 0, 59));
+}
+function parseDay(text) {
+  const chunks = String(text).split(/\s*(?:,|;|\n|\.(?!\d)|\band then\b|\bthen\b)\s*/i).map(s => s.replace(/^(and|&)\s+/i, '').trim()).filter(Boolean);
+  const out = [];
+  for (const ch of chunks) {
+    let s = '', e = '', title = ch, m;
+    const rg = /(\d{1,2})(?::(\d{2}))?\s*(am|pm)?\s*(?:-|–|—|to|until|till)\s*(\d{1,2})(?::(\d{2}))?\s*(am|pm)?/i;
+    if ((m = rg.exec(ch))) {
+      s = to24(m[1], m[2], m[3], ch); e = to24(m[4], m[5], m[6], ch);
+      if (e <= s) { const [eh, em] = e.split(':').map(Number); if (eh < 12) e = pad(eh + 12) + ':' + pad(em); }
+      title = ch.replace(m[0], ' ');
+    } else if ((m = /(?:\bat\s+|@\s*)(\d{1,2})(?::(\d{2}))?\s*(am|pm)?/i.exec(ch)) || (m = /\b(\d{1,2})(?::(\d{2}))?\s*(am|pm)\b/i.exec(ch))) {
+      s = to24(m[1], m[2], m[3], ch); title = ch.replace(m[0], ' ');
+    } else if (/\bnoon\b/i.test(ch)) { s = '12:00'; title = ch.replace(/\b(at\s+)?noon\b/i, ' '); }
+    else if (/\blunch\b/i.test(ch)) { s = '12:00'; }
+    title = title.replace(/\b(from|at|around|by)\s*$/i, '').replace(/^\s*(from|at)\s+/i, '').replace(/\s+/g, ' ').trim();
+    if (!title) title = ch;
+    title = title.charAt(0).toUpperCase() + title.slice(1);
+    out.push({ id: uid(), t: title, s, e, done: false });
+  }
+  return out;
+}
+async function claudeParse(text, key, model) {
+  const r = await fetch('https://api.anthropic.com/v1/messages', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json', 'x-api-key': key, 'anthropic-version': '2023-06-01', 'anthropic-dangerous-direct-browser-access': 'true' },
+    body: JSON.stringify({ model, max_tokens: 1024, messages: [{ role: 'user', content: 'Turn this description of my day into a schedule. Reply with ONLY a JSON array, no other text. Each item: {"title": short task name, "start": "HH:MM" in 24-hour time or null, "end": "HH:MM" or null}. Choose sensible AM/PM (gym at 6 is 06:00, dinner at 7 is 19:00, work 8 to 5 is 08:00 to 17:00). Keep my order when there are no times.\n\nMy day: ' + text }] })
+  });
+  if (!r.ok) throw new Error('Claude API error ' + r.status);
+  const j = await r.json(), t = (j.content || []).map(c => c.text || '').join('');
+  const a = JSON.parse(t.slice(t.indexOf('['), t.lastIndexOf(']') + 1));
+  const ok = v => /^\d{2}:\d{2}$/.test(v || '') ? v : '';
+  return a.filter(x => x && x.title).map(x => ({ id: uid(), t: String(x.title), s: ok(x.start), e: ok(x.end), done: false }));
+}
+const sortTasks = a => a.sort((p, q) => (p.s || '99:99').localeCompare(q.s || '99:99'));
+const dayTasks = d => (S.tasks[d] = S.tasks[d] || []);
+
+async function planDay(text, date) {
+  const key = localStorage.getItem(KEYAPI) || '';
+  let items, via = 'built-in parser';
+  if (key) {
+    try { $('#hint').innerHTML = '<span class="spin"></span>Claude is planning your day…'; items = await claudeParse(text, key, S.set.model); via = 'Claude'; }
+    catch (e) { toast('Claude was not available (' + e.message + '). Used the built-in parser.'); }
+  }
+  if (!items) items = parseDay(text);
+  const list = dayTasks(date); items.forEach(i => list.push(i)); sortTasks(list); save();
+  $('#hint').textContent = 'Added ' + items.length + ' item' + (items.length === 1 ? '' : 's') + ' with ' + via + '.';
+  render();
+}
+
+/* ---------- header ---------- */
+function header() {
+  const n = new Date(), hr = n.getHours();
+  const g = hr < 12 ? 'Good morning' : hr < 18 ? 'Good afternoon' : 'Good evening';
+  $('#greet').innerHTML = g + ', <span>' + h(S.set.name || 'Mark') + '</span>';
+  $('#dateline').textContent = fmt(n, { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' });
+  if (ui.sel !== TODAY() && !$('#hint').textContent) $('#hint').textContent = 'Planning ' + fmt(pd(ui.sel), { weekday: 'long', month: 'short', day: 'numeric' }) + '.';
+}
+
+/* ---------- nav ---------- */
+const ICON = {
+  today: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>',
+  week: '<rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4"/>',
+  workouts: '<path d="M6.5 6.5v11M17.5 6.5v11M3.5 9v6M20.5 9v6M6.5 12h11"/>',
+  habits: '<circle cx="12" cy="12" r="9"/><path d="m8 12.5 3 3 5-6"/>',
+  goals: '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1.2"/>',
+  settings: '<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/>'
+};
+const NAV = [['today', 'Today'], ['week', 'Week'], ['workouts', 'Workouts'], ['habits', 'Habits'], ['goals', 'Goals'], ['settings', 'Settings']];
+function nav() {
+  $('#side').innerHTML = '<div class="logo">2027</div>' + NAV.map(([k, l]) => (k === 'settings' ? '<div class="sp"></div>' : '') + '<button data-nav="' + k + '" class="' + (ui.view === k ? 'on' : '') + '" title="' + l + '" aria-label="' + l + '"><svg viewBox="0 0 24 24">' + ICON[k] + '</svg>' + l + '</button>').join('');
+}
+
+/* ---------- shared pieces ---------- */
+function taskRow(t, date) {
+  if (ui.edit === t.id) return '<div class="edit" data-id="' + t.id + '" data-date="' + date + '"><input type="text" data-f="t" value="' + h(t.t) + '" aria-label="Task"><input type="time" data-f="s" value="' + h(t.s) + '" aria-label="Start"><input type="time" data-f="e" value="' + h(t.e) + '" aria-label="End"><input type="date" data-f="d" value="' + date + '" aria-label="Move to date"><button class="btn sm pri" data-a="tsave">Save</button><button class="btn sm bad ghost" data-a="tdel">Delete</button></div>';
+  const tm = t.s ? tm12(t.s) + (t.e ? '–' + tm12(t.e).replace(/ (AM|PM)$/, m => t.s && tm12(t.s).slice(-2) === tm12(t.e).slice(-2) ? '' : m) : '') : '';
+  return '<div class="task' + (t.done ? ' done' : '') + '" data-id="' + t.id + '" data-date="' + date + '"><input type="checkbox" data-c="tdone"' + (t.done ? ' checked' : '') + ' aria-label="Done"><div class="tm' + (t.s ? '' : ' none') + '">' + (tm || 'Anytime') + '</div><div class="tx" data-a="tedit" title="Tap to edit">' + h(t.t) + '</div><button class="ic" data-a="tedit" aria-label="Edit">✎</button></div>';
+}
+function findTask(id, date) { return (S.tasks[date] || []).find(t => t.id === id); }
+
+/* ---------- body diagram ---------- */
+const MUSCLES = ['chest', 'shoulders', 'biceps', 'triceps', 'forearms', 'abs', 'obliques', 'traps', 'lats', 'lower back', 'glutes', 'quads', 'hamstrings', 'calves'];
+const EXMAP = { 'bench press': 'chest', 'incline press': 'chest', 'push-up': 'chest', 'chest fly': 'chest', 'overhead press': 'shoulders', 'lateral raise': 'shoulders', 'face pull': 'shoulders', 'barbell curl': 'biceps', 'dumbbell curl': 'biceps', 'hammer curl': 'biceps', 'tricep pushdown': 'triceps', 'skull crusher': 'triceps', 'dip': 'triceps', 'wrist curl': 'forearms', 'farmer carry': 'forearms', 'crunch': 'abs', 'plank': 'abs', 'hanging leg raise': 'abs', 'russian twist': 'obliques', 'woodchop': 'obliques', 'shrug': 'traps', 'pull-up': 'lats', 'lat pulldown': 'lats', 'barbell row': 'lats', 'seated row': 'lats', 'deadlift': 'lower back', 'back extension': 'lower back', 'hip thrust': 'glutes', 'lunge': 'glutes', 'squat': 'quads', 'leg press': 'quads', 'leg extension': 'quads', 'romanian deadlift': 'hamstrings', 'leg curl': 'hamstrings', 'calf raise': 'calves' };
+function guessMuscle(n) { n = (n || '').toLowerCase().trim(); if (!n) return ''; if (EXMAP[n]) return EXMAP[n]; const k = Object.keys(EXMAP).find(k => n.includes(k)); return k ? EXMAP[k] : ''; }
+$('#exlist').innerHTML = Object.keys(EXMAP).map(k => '<option value="' + h(k.replace(/\b\w/g, c => c.toUpperCase())) + '">').join('');
+function figure(front, on, plan) {
+  const c = m => 'm' + (on.has(m) ? ' on' : plan.has(m) ? ' plan' : '');
+  const E = (m, cx, cy, rx, ry, rot) => '<ellipse class="' + c(m) + '" data-m="' + m + '" cx="' + cx + '" cy="' + cy + '" rx="' + rx + '" ry="' + ry + '"' + (rot ? ' transform="rotate(' + rot + ' ' + cx + ' ' + cy + ')"' : '') + '/>';
+  let s = '<svg viewBox="0 0 100 232" role="img" aria-label="' + (front ? 'Front' : 'Back') + ' muscle diagram"><circle class="body" cx="50" cy="15" r="11"/><path class="body" d="M43 25h14v7h-14zM30 36q20-8 40 0l6 18-3 40-6 6v14l4 60-5 40h-10l-3-44-2 0-3 44h-10l-5-40 4-60v-14l-6-6-3-40z"/><path class="body" d="M30 38 18 60l-6 38 8 4 6-30 6-22zM70 38l12 22 6 38-8 4-6-30-6-22z"/>';
+  if (front) {
+    s += E('shoulders', 27, 46, 9, 8) + E('shoulders', 73, 46, 9, 8) + E('chest', 40, 60, 11.5, 9) + E('chest', 60, 60, 11.5, 9) + E('biceps', 19, 72, 5.5, 11, 8) + E('biceps', 81, 72, 5.5, 11, -8) + E('forearms', 15, 98, 4.5, 12, 6) + E('forearms', 85, 98, 4.5, 12, -6) + E('abs', 50, 87, 8, 16) + E('obliques', 36, 88, 5, 13) + E('obliques', 64, 88, 5, 13) + E('quads', 40, 140, 9, 26) + E('quads', 60, 140, 9, 26) + E('calves', 39, 195, 6, 17) + E('calves', 61, 195, 6, 17);
+  } else {
+    s += E('traps', 50, 43, 17, 9) + E('shoulders', 27, 47, 8.5, 7) + E('shoulders', 73, 47, 8.5, 7) + E('lats', 38, 72, 9, 15, 6) + E('lats', 62, 72, 9, 15, -6) + E('triceps', 19, 72, 5.5, 11, 8) + E('triceps', 81, 72, 5.5, 11, -8) + E('forearms', 15, 98, 4.5, 12, 6) + E('forearms', 85, 98, 4.5, 12, -6) + E('lower back', 50, 98, 8, 8) + E('glutes', 42, 116, 10, 9) + E('glutes', 58, 116, 10, 9) + E('hamstrings', 40, 150, 9, 21) + E('hamstrings', 60, 150, 9, 21) + E('calves', 39, 197, 6, 16) + E('calves', 61, 197, 6, 16);
+  }
+  return s + '</svg>';
+}
+function musclesOf(w, doneOnly) { const s = new Set(); if (w) w.groups.forEach(g => g.ex.forEach(x => { if (x.m && (!doneOnly || x.done)) s.add(x.m); })); return s; }
+
+/* ---------- views ---------- */
+function vToday() {
+  const d = ui.sel, list = sortTasks(dayTasks(d)), done = list.filter(t => t.done).length;
+  const oz = S.water[d] || 0, goal = +S.set.waterGoal || 128, pct = clamp(oz / goal, 0, 1);
+  const hd = S.hlog[d] || [], nu = S.nutri[d] || [], cal = nu.reduce((a, x) => a + (+x.cal || 0), 0), pro = nu.reduce((a, x) => a + (+x.pro || 0), 0);
+  const w = S.workouts[d];
+  const isT = d === TODAY();
+  return '<div class="grid g3"><div class="col">' +
+    '<div class="card"><h2>' + (isT ? 'Today' : h(fmt(pd(d), { weekday: 'long', month: 'short', day: 'numeric' }))) + '<small>' + done + ' of ' + list.length + ' done</small><span class="sp"></span>' + (isT ? '' : '<button class="btn sm" data-a="gotoday">Back to today</button>') + '</h2>' +
+    (list.length ? '<div class="bar" style="margin-bottom:8px"><i style="width:' + (list.length ? done / list.length * 100 : 0) + '%"></i></div>' : '') +
+    (list.map(t => taskRow(t, d)).join('') || '<div class="empty">Nothing planned yet. Type your day above, for example: gym at 6, work 8 to 5, call Mike at lunch, dinner with Natalie at 7.</div>') +
+    '<form class="form" data-form="quick" style="margin-top:12px"><input type="text" placeholder="Add one task, e.g. Call Mike at 12" aria-label="Add a task"><button class="btn sm" type="submit">Add</button></form></div>' +
+    '<div class="card"><h2>Workout<small>' + (w ? h(w.name) : 'none planned') + '</small><span class="sp"></span><button class="btn sm pri" data-a="wostart">' + (w && w.startedAt && !w.endedAt ? 'Open workout' : w ? 'Start' : 'Start workout') + '</button></h2>' +
+    (w ? '<div class="muted">' + w.groups.length + ' superset' + (w.groups.length === 1 ? '' : 's') + ', ' + w.groups.reduce((a, g) => a + g.ex.filter(x => x.done).length, 0) + ' of ' + w.groups.reduce((a, g) => a + g.ex.length, 0) + ' exercises done.</div>' : '<div class="muted">Tap Start to begin a quick session. Plan it in detail on the Workouts tab.</div>') + '</div>' +
+    '</div><div class="col">' + waterCard(d, oz, goal, pct) + nutriCard(d, nu, cal, pro) + '</div><div class="col">' + habitsCard(d, hd, true) + '</div></div>';
+}
+function waterCard(d, oz, goal, pct) {
+  const step = +S.set.waterStep || 8, y = 8 + (1 - pct) * 100;
+  return '<div class="card"><h2>Water<small>goal ' + goal + ' oz</small></h2><div class="water"><svg viewBox="0 0 92 120" data-a="wadd" role="button" aria-label="Add ' + step + ' ounces"><defs><clipPath id="gl"><path d="M10 8h72l-7 104a8 8 0 0 1-8 7H25a8 8 0 0 1-8-7z"/></clipPath><linearGradient id="wg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#8dffd0"/><stop offset="1" stop-color="#1fb98d"/></linearGradient></defs><g clip-path="url(#gl)"><rect x="0" y="' + y + '" width="92" height="120" fill="url(#wg)" opacity=".9"/><path d="M0 ' + y + 'q12-6 23 0t23 0 23 0 23 0v4H0z" fill="#c8ffe8" opacity=".5"/></g><path d="M10 8h72l-7 104a8 8 0 0 1-8 7H25a8 8 0 0 1-8-7z" fill="none" stroke="rgba(200,255,230,.7)" stroke-width="2"/></svg><div><div class="big">' + oz + '<small> oz</small></div><div class="muted">' + Math.round(pct * 100) + '% of goal</div><div class="btns"><button class="btn sm pri" data-a="wadd">+' + step + ' oz</button><button class="btn sm" data-a="wsub">−' + step + '</button></div></div></div></div>';
+}
+function streakOf(id) { let n = 0, d = new Date(); if (!(S.hlog[ymd(d)] || []).includes(id)) d = addDays(d, -1); while ((S.hlog[ymd(d)] || []).includes(id)) { n++; d = addDays(d, -1); } return n; }
+function habitsCard(d, hd, compact) {
+  const rows = S.habits.map(hb => {
+    const dots = []; for (let i = 13; i >= 0; i--) { const dd = ymd(addDays(new Date(), -i)); dots.push('<i class="' + ((S.hlog[dd] || []).includes(hb.id) ? 'on ' : '') + (dd === d ? 't' : '') + '" data-a="hdot" data-id="' + hb.id + '" data-date="' + dd + '" title="' + dd + '"></i>'); }
+    const st = streakOf(hb.id);
+    return '<div class="habit"><input type="checkbox" data-c="hchk" data-id="' + hb.id + '"' + (hd.includes(hb.id) ? ' checked' : '') + ' aria-label="' + h(hb.name) + '"><div class="nm">' + h(hb.name) + (compact ? '' : '<div class="dots" style="margin-top:6px">' + dots.join('') + '</div>') + '</div>' + (compact ? '<div class="dots" style="flex:none;flex-wrap:nowrap">' + dots.slice(-7).join('') + '</div>' : '') + '<div class="st">' + (st ? '🔥 ' + st : '') + '</div></div>';
+  }).join('');
+  return '<div class="card"><h2>Habits<small>' + hd.filter(i => S.habits.some(x => x.id === i)).length + ' of ' + S.habits.length + '</small></h2>' + (rows || '<div class="empty">No habits yet.</div>') + '</div>';
+}
+function nutriCard(d, nu, cal, pro) {
+  const cg = +S.set.calGoal || 1, pg = +S.set.proGoal || 1;
+  return '<div class="card"><h2>Calories and protein</h2><div class="row" style="gap:18px;flex-wrap:wrap"><div style="flex:1;min-width:130px"><div class="big">' + cal + '<small> / ' + cg + ' cal</small></div><div class="bar"><i style="width:' + clamp(cal / cg * 100, 0, 100) + '%"></i></div></div><div style="flex:1;min-width:130px"><div class="big">' + pro + '<small> / ' + pg + ' g</small></div><div class="bar"><i style="width:' + clamp(pro / pg * 100, 0, 100) + '%"></i></div></div></div>' +
+    '<form class="form" data-form="nutri" style="margin-top:14px"><input type="text" name="l" placeholder="What (optional)" style="flex:2 1 120px"><input type="number" name="c" inputmode="numeric" placeholder="Cal" style="width:84px;flex:0 0 84px"><input type="number" name="p" inputmode="numeric" placeholder="Protein g" style="width:100px;flex:0 0 100px"><button class="btn sm pri" type="submit">Add</button></form>' +
+    nu.map(x => '<div class="row" style="font-size:14px;padding:7px 0;border-top:1px solid rgba(190,255,225,.08)"><span style="flex:1;min-width:0;overflow-wrap:anywhere">' + h(x.l || 'Entry') + '</span><span class="muted">' + (x.cal || 0) + ' cal · ' + (x.pro || 0) + ' g</span><button class="ic" style="opacity:.7" data-a="ndel" data-id="' + x.id + '" aria-label="Remove">×</button></div>').join('') + '</div>';
+}
+function vWeek() {
+  const sel = pd(ui.sel), ws = weekStart(sel), we = addDays(ws, 6);
+  const label = fmt(ws, { month: 'short', day: 'numeric' }) + ' – ' + fmt(we, { month: 'short', day: 'numeric' });
+  const head = '<div class="card" style="margin-bottom:16px"><div class="row" style="flex-wrap:wrap;gap:10px"><div class="seg">' + ['week', 'list', 'month'].map(m => '<button data-a="wmode" data-m="' + m + '" class="' + (ui.wmode === m ? 'on' : '') + '">' + m[0].toUpperCase() + m.slice(1) + '</button>').join('') + '</div><span style="flex:1"></span><button class="btn sm" data-a="wprev" aria-label="Previous">‹</button><b style="min-width:132px;text-align:center">' + (ui.wmode === 'month' ? fmt(sel, { month: 'long', year: 'numeric' }) : label) + '</b><button class="btn sm" data-a="wnext" aria-label="Next">›</button><button class="btn sm" data-a="wtoday">Today</button></div></div>';
+  const T = TODAY();
+  if (ui.wmode === 'week') {
+    let s = '<div class="dstrip">' + [0,1,2,3,4,5,6].map(i => { const dd = ymd(addDays(ws, i)); return '<button data-a="pickday" data-date="' + dd + '" class="' + (dd === ui.sel ? 'on' : '') + '">' + fmt(addDays(ws, i), { weekday: 'short' }).slice(0, 3) + '<b>' + addDays(ws, i).getDate() + '</b><i class="' + ((S.tasks[dd] || []).length ? 'has' : '') + '"></i></button>'; }).join('') + '</div><div class="wk">';
+    for (let i = 0; i < 7; i++) {
+      const d = ymd(addDays(ws, i)), l = sortTasks(dayTasks(d));
+      s += '<div class="wd' + (d === T ? ' today' : '') + (d === ui.sel ? ' sel' : '') + '" data-drop="' + d + '"><h3 data-a="pickday" data-date="' + d + '">' + fmt(addDays(ws, i), { weekday: 'short' }) + '<b>' + addDays(ws, i).getDate() + '</b></h3>' +
+        l.map(t => ui.edit === t.id ? taskRow(t, d) : '<div class="wt' + (t.done ? ' done' : '') + '" draggable="true" data-id="' + t.id + '" data-date="' + d + '"><input type="checkbox" data-c="tdone"' + (t.done ? ' checked' : '') + ' aria-label="Done"><div class="x" data-a="tedit">' + (t.s ? '<span class="t">' + tm12(t.s) + '</span>' : '') + h(t.t) + '</div></div>').join('') +
+        '<form data-form="wadd" data-date="' + d + '" style="margin-top:auto"><input class="add" type="text" placeholder="+ Add" aria-label="Add task on ' + d + '"></form></div>';
+    }
+    return head + s + '</div>';
+  }
+  if (ui.wmode === 'list') {
+    let s = '<div class="col">';
+    for (let i = 0; i < 14; i++) {
+      const dt = addDays(ws, i), d = ymd(dt), l = sortTasks(dayTasks(d)); if (!l.length && i > 6) continue;
+      s += '<div class="card"><h2>' + h(fmt(dt, { weekday: 'long', month: 'short', day: 'numeric' })) + (d === T ? '<small style="color:var(--g)">today</small>' : '') + '</h2>' + (l.map(t => taskRow(t, d)).join('') || '<div class="empty" style="padding:2px 4px">Nothing planned.</div>') + '</div>';
+    }
+    return head + s + '</div>';
+  }
+  const first = new Date(sel.getFullYear(), sel.getMonth(), 1), gs = weekStart(first);
+  let s = '<div class="mo">' + ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].map(x => '<div class="h">' + x + '</div>').join('');
+  for (let i = 0; i < 42; i++) {
+    const dt = addDays(gs, i), d = ymd(dt), l = sortTasks(S.tasks[d] || []);
+    if (i >= 35 && dt.getMonth() !== sel.getMonth()) break;
+    s += '<div class="mc' + (dt.getMonth() !== sel.getMonth() ? ' out' : '') + (d === T ? ' today' : '') + (l.length ? ' has' : '') + '" data-a="pickday" data-date="' + d + '" data-go="1"><b>' + dt.getDate() + '</b>' + l.slice(0, 3).map(t => '<span class="' + (t.done ? 'd' : '') + '">' + h(t.t) + '</span>').join('') + (l.length > 3 ? '<span>+' + (l.length - 3) + ' more</span>' : '') + '</div>';
+  }
+  return head + s + '</div>';
+}
+function exRow(g, x) {
+  return '<tr data-g="' + g.id + '" data-x="' + x.id + '"><td><input type="text" data-f="n" list="exlist" value="' + h(x.n) + '" placeholder="Exercise" aria-label="Exercise"><select data-f="m" aria-label="Muscle"><option value="">Muscle…</option>' + MUSCLES.map(m => '<option' + (x.m === m ? ' selected' : '') + '>' + m + '</option>').join('') + '</select></td><td><input type="number" inputmode="numeric" data-f="s" value="' + h(x.s) + '" aria-label="Sets"></td><td><input type="number" inputmode="numeric" data-f="r" value="' + h(x.r) + '" aria-label="Reps"></td><td><input type="number" inputmode="decimal" data-f="w" value="' + h(x.w) + '" aria-label="Weight in pounds"></td><td class="ck"><input type="checkbox" data-c="xdone"' + (x.done ? ' checked' : '') + ' aria-label="Done"></td></tr>';
+}
+const blankEx = () => ({ id: uid(), n: '', m: '', s: '', r: '', w: '', done: false });
+const blankGroup = () => ({ id: uid(), ex: [blankEx(), blankEx(), blankEx()] });
+function vWorkouts() {
+  const d = ui.sel, w = S.workouts[d], on = musclesOf(w, true), plan = musclesOf(w, false);
+  let main;
+  if (!w) {
+    main = '<div class="card"><h2>Workout<small>' + h(fmt(pd(d), { weekday: 'long', month: 'short', day: 'numeric' })) + '</small></h2><div class="empty">Nothing planned for this day.</div><form class="form" data-form="wocreate"><input type="text" name="n" placeholder="Name, e.g. Push day" aria-label="Workout name"><button class="btn" type="submit">Plan workout</button><button class="btn pri" type="button" data-a="wostart">Start now</button></form></div>';
+  } else {
+    const run = w.startedAt && !w.endedAt;
+    main = '<div class="card"><h2><input type="text" data-wf="name" value="' + h(w.name) + '" style="font-weight:700;font-size:17px;flex:1 1 160px;background:none;border-color:transparent" aria-label="Workout name"><span id="wtime" class="muted"></span>' + (run ? '<button class="btn sm pri" data-a="wofinish">Finish</button>' : w.endedAt ? '<small>finished</small><button class="btn sm" data-a="wostart">Restart</button>' : '<button class="btn sm pri" data-a="wostart">Start</button>') + '<button class="btn sm bad ghost" data-a="wodel">Delete</button></h2>' +
+      w.groups.map(g => '<div class="ss"><table class="ex"><colgroup><col><col style="width:15%"><col style="width:15%"><col style="width:19%"><col style="width:13%"></colgroup><thead><tr><th>Exercise</th><th>Sets</th><th>Reps</th><th>lb</th><th style="text-align:center">Done</th></tr></thead><tbody>' + g.ex.map(x => exRow(g, x)).join('') + '</tbody></table><div class="row" style="margin-top:4px"><button class="btn sm ghost" data-a="xadd" data-g="' + g.id + '">+ Exercise</button><button class="btn sm ghost bad" data-a="gdel" data-g="' + g.id + '">Remove superset</button></div></div>').join('') +
+      '<button class="btn" style="margin-top:12px" data-a="gadd">+ Add superset (3 exercises)</button></div>';
+  }
+  const wsd = weekStart(pd(d)); let rows = '';
+  const wk = []; for (let i = 0; i < 7; i++) { const dd = ymd(addDays(wsd, i)); wk.push([musclesOf(S.workouts[dd], true), musclesOf(S.workouts[dd], false)]); }
+  MUSCLES.forEach(m => { const hit = wk.filter(x => x[0].has(m)).length; rows += '<tr><td>' + m + '</td>' + wk.map(x => '<td><i class="cell' + (x[0].has(m) ? ' on' : x[1].has(m) ? ' plan' : '') + '"></i></td>').join('') + '<td>' + hit + '</td></tr>'; });
+  return '<div class="grid"><div class="col">' + main + '</div><div class="col"><div class="card"><h2>Muscles today<small>green = done</small></h2><div class="figs">' + figure(true, on, plan) + figure(false, on, plan) + '</div><div class="figlab"><span>Front</span><span>Back</span></div></div>' +
+    '<div class="card"><h2>This week<small>' + fmt(wsd, { month: 'short', day: 'numeric' }) + ' – ' + fmt(addDays(wsd, 6), { month: 'short', day: 'numeric' }) + '</small></h2><table class="mw"><tr><th></th>' + ['M', 'T', 'W', 'T', 'F', 'S', 'S'].map(x => '<th>' + x + '</th>').join('') + '<th>Days</th></tr>' + rows + '</table></div></div></div>';
+}
+function vHabits() {
+  const d = ui.sel, hd = S.hlog[d] || [];
+  return '<div class="grid"><div class="col">' + habitsCard(d, hd, false) + '</div><div class="col"><div class="card"><h2>Edit habits</h2>' +
+    S.habits.map(hb => '<div class="row" style="padding:5px 0"><input type="text" data-hn="' + hb.id + '" value="' + h(hb.name) + '" style="flex:1" aria-label="Habit name"><button class="ic" style="opacity:.8" data-a="hdel" data-id="' + hb.id + '" aria-label="Remove habit">×</button></div>').join('') +
+    '<form class="form" data-form="habit" style="margin-top:12px"><input type="text" placeholder="New habit" aria-label="New habit"><button class="btn sm pri" type="submit">Add</button></form><div class="muted" style="margin-top:12px;font-size:13px">Tap a dot to fix a past day. The outlined dot is the day you are viewing.</div></div></div></div>';
+}
+function vGoals() {
+  const goals = S.goals.map(g => {
+    const n = g.ms.length, dn = g.ms.filter(m => m.done).length, p = n ? Math.round(dn / n * 100) : +g.pct || 0;
+    return '<div class="goal" data-id="' + g.id + '"><div class="row" style="flex-wrap:wrap"><input type="text" data-gf="title" value="' + h(g.title) + '" style="flex:1 1 180px;font-weight:700;font-size:17px" aria-label="Goal"><input type="date" data-gf="due" value="' + h(g.due) + '" aria-label="Due date"><button class="ic" style="opacity:.8" data-a="gdelgoal" aria-label="Remove goal">×</button></div>' +
+      '<div class="row" style="margin:10px 0"><div class="bar" style="flex:1"><i style="width:' + p + '%"></i></div><b>' + p + '%</b></div>' +
+      (n ? '' : '<input type="range" min="0" max="100" value="' + p + '" data-gf="pct" style="width:100%;accent-color:#5dffb0" aria-label="Progress">') +
+      g.ms.map(m => '<div class="ms' + (m.done ? ' d' : '') + '" data-ms="' + m.id + '"><input type="checkbox" data-c="msdone"' + (m.done ? ' checked' : '') + ' aria-label="Milestone done"><span style="flex:1">' + h(m.t) + '</span><button class="ic" style="opacity:.7" data-a="msdel" aria-label="Remove">×</button></div>').join('') +
+      '<form class="form" data-form="ms" style="margin-top:6px"><input type="text" placeholder="Add a milestone" aria-label="Milestone"><button class="btn sm" type="submit">Add</button></form></div>';
+  }).join('');
+  return '<div class="grid"><div class="col"><div class="card"><h2>2027 goals<small>' + S.goals.length + '</small></h2>' + (goals || '<div class="empty">No goals yet. Add your first big goal.</div>') + '</div></div><div class="col"><div class="card"><h2>New goal</h2><form class="form" data-form="goal"><input type="text" name="t" placeholder="e.g. Run a half marathon" aria-label="Goal title"><input type="date" name="d" value="2027-12-31" aria-label="Due date"><button class="btn pri" type="submit">Add goal</button></form></div></div></div>';
+}
+function vSettings() {
+  const key = localStorage.getItem(KEYAPI) || '';
+  return '<div class="grid"><div class="col"><div class="card"><h2>Profile and targets</h2><div class="set"><div><label for="s_name">Your name</label><input id="s_name" type="text" data-sf="name" value="' + h(S.set.name) + '"></div><div><label for="s_wg">Water goal (oz)</label><input id="s_wg" type="number" inputmode="numeric" data-sf="waterGoal" value="' + h(S.set.waterGoal) + '"></div><div><label for="s_ws">Water tap size (oz)</label><input id="s_ws" type="number" inputmode="numeric" data-sf="waterStep" value="' + h(S.set.waterStep) + '"></div><div><label for="s_cg">Calorie goal</label><input id="s_cg" type="number" inputmode="numeric" data-sf="calGoal" value="' + h(S.set.calGoal) + '"></div><div><label for="s_pg">Protein goal (g)</label><input id="s_pg" type="number" inputmode="numeric" data-sf="proGoal" value="' + h(S.set.proGoal) + '"></div></div></div>' +
+    '<div class="card"><h2>Backup</h2><div class="muted" style="margin-bottom:12px">Everything is saved in this browser only. Export a backup file now and then, and import it to restore or move to another device.</div><div class="form"><button class="btn pri" data-a="export">Export backup</button><button class="btn" data-a="import">Import backup</button><button class="btn bad ghost" data-a="reset">Erase everything</button></div></div></div>' +
+    '<div class="col"><div class="card"><h2>Claude day planner<small>optional</small></h2><div class="muted" style="margin-bottom:12px;font-size:14px">Add an Anthropic API key and Claude will turn your sentence into a schedule. The key stays in this browser and is sent only to api.anthropic.com. Without a key, the built-in parser handles times like "at 6", "8-5" and "7pm". Your sentence is sent to Anthropic only when a key is saved.</div><div class="set"><div class="full"><label for="s_key">API key</label><input id="s_key" type="password" autocomplete="off" placeholder="' + (key ? 'Saved (hidden). Paste a new key to replace it.' : 'sk-ant-…') + '"></div><div class="full"><label for="s_model">Model</label><input id="s_model" type="text" data-sf="model" value="' + h(S.set.model) + '"></div></div><div class="form" style="margin-top:12px"><button class="btn pri" data-a="keysave">Save key</button><button class="btn" data-a="keytest">Test</button><button class="btn bad ghost" data-a="keyclear">Remove key</button></div></div></div></div>';
+}
+
+/* ---------- render ---------- */
+function render() {
+  header(); nav();
+  const v = $('#view'); const fn = { today: vToday, week: vWeek, workouts: vWorkouts, habits: vHabits, goals: vGoals, settings: vSettings }[ui.view];
+  v.innerHTML = fn();
+  clearInterval(ui.timer);
+  const w = S.workouts[ui.sel];
+  if (ui.view === 'workouts' && w && w.startedAt && !w.endedAt) { tick(); ui.timer = setInterval(tick, 1000); } else if (ui.view === 'workouts' && w && w.startedAt && w.endedAt) { const el = $('#wtime'); if (el) el.textContent = fmtDur(w.endedAt - w.startedAt); }
+}
+const fmtDur = ms => { const s = Math.floor(ms / 1000); return pad(Math.floor(s / 3600)) + ':' + pad(Math.floor(s % 3600 / 60)) + ':' + pad(s % 60); };
+function tick() { const w = S.workouts[ui.sel], el = $('#wtime'); if (!w || !el) return; el.textContent = fmtDur(Date.now() - w.startedAt); }
+function refreshFig() { const w = S.workouts[ui.sel], on = musclesOf(w, true), plan = musclesOf(w, false); const f = document.querySelector('.figs'); if (f) f.innerHTML = figure(true, on, plan) + figure(false, on, plan); }
+
+/* ---------- events ---------- */
+const V = $('#view');
+$('#side').addEventListener('click', e => { const b = e.target.closest('[data-nav]'); if (!b) return; ui.view = b.dataset.nav; ui.edit = null; $('#hint').textContent = ''; render(); window.scrollTo({ top: 0 }); });
+$('#planform').addEventListener('submit', e => { e.preventDefault(); const i = $('#plan'), v = i.value.trim(); if (!v) return; i.value = ''; if (ui.view !== 'today' && ui.view !== 'week') ui.view = 'today'; planDay(v, ui.sel); });
+
+const A = {
+  gotoday() { ui.sel = TODAY(); $('#hint').textContent = ''; render(); },
+  tedit(el) { const r = el.closest('[data-id]'); ui.edit = r.dataset.id; render(); },
+  tsave(el) { const r = el.closest('.edit'), id = r.dataset.id, d0 = r.dataset.date, t = findTask(id, d0); if (!t) return; const q = f => r.querySelector('[data-f=' + f + ']').value; t.t = q('t').trim() || t.t; t.s = q('s'); t.e = q('e'); const nd = q('d') || d0; if (nd !== d0) { S.tasks[d0] = S.tasks[d0].filter(x => x.id !== id); dayTasks(nd).push(t); } ui.edit = null; save(); render(); },
+  tdel(el) { const r = el.closest('.edit'); S.tasks[r.dataset.date] = (S.tasks[r.dataset.date] || []).filter(x => x.id !== r.dataset.id); ui.edit = null; save(); render(); },
+  wadd() { const d = ui.sel, st = +S.set.waterStep || 8; S.water[d] = (S.water[d] || 0) + st; save(); render(); },
+  wsub() { const d = ui.sel, st = +S.set.waterStep || 8; S.water[d] = Math.max(0, (S.water[d] || 0) - st); save(); render(); },
+  hdot(el) { const id = el.dataset.id, d = el.dataset.date, a = S.hlog[d] = S.hlog[d] || []; const i = a.indexOf(id); i < 0 ? a.push(id) : a.splice(i, 1); save(); render(); },
+  hdel(el) { if (!confirm('Remove this habit? Its history stays hidden but is not erased from your backup.')) return; S.habits = S.habits.filter(x => x.id !== el.dataset.id); save(); render(); },
+  ndel(el) { S.nutri[ui.sel] = (S.nutri[ui.sel] || []).filter(x => x.id !== el.dataset.id); save(); render(); },
+  wmode(el) { ui.wmode = el.dataset.m; render(); },
+  wprev() { ui.sel = ymd(addDays(pd(ui.sel), ui.wmode === 'month' ? -30 : -7)); render(); },
+  wnext() { ui.sel = ymd(addDays(pd(ui.sel), ui.wmode === 'month' ? 30 : 7)); render(); },
+  wtoday() { ui.sel = TODAY(); render(); },
+  pickday(el) { ui.sel = el.dataset.date; if (el.dataset.go) { ui.view = 'today'; } $('#hint').textContent = ''; render(); },
+  wostart() {
+    let w = S.workouts[ui.sel]; if (!w) w = S.workouts[ui.sel] = { name: 'Workout', groups: [blankGroup()] };
+    w.startedAt = Date.now(); delete w.endedAt; save(); ui.view = 'workouts'; render(); toast('Workout started. Log each exercise and tick it off.');
+  },
+  wofinish() { const w = S.workouts[ui.sel]; if (w) { w.endedAt = Date.now(); const a = S.hlog[ui.sel] = S.hlog[ui.sel] || []; const wh = S.habits.find(x => /workout/i.test(x.name)); if (wh && !a.includes(wh.id)) a.push(wh.id); save(); render(); toast('Nice work. Workout habit ticked.'); } },
+  wodel() { if (confirm('Delete this workout?')) { delete S.workouts[ui.sel]; save(); render(); } },
+  gadd() { S.workouts[ui.sel].groups.push(blankGroup()); save(); render(); },
+  gdel(el) { const w = S.workouts[ui.sel]; w.groups = w.groups.filter(g => g.id !== el.dataset.g); if (!w.groups.length) w.groups.push(blankGroup()); save(); render(); },
+  xadd(el) { S.workouts[ui.sel].groups.find(g => g.id === el.dataset.g).ex.push(blankEx()); save(); render(); },
+  gdelgoal(el) { if (confirm('Remove this goal?')) { S.goals = S.goals.filter(g => g.id !== el.closest('[data-id]').dataset.id); save(); render(); } },
+  msdel(el) { const g = S.goals.find(g => g.id === el.closest('.goal').dataset.id); g.ms = g.ms.filter(m => m.id !== el.closest('[data-ms]').dataset.ms); save(); render(); },
+  export() { const b = new Blob([JSON.stringify(S, null, 2)], { type: 'application/json' }), a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = 'planner-2027-backup-' + TODAY() + '.json'; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 2000); toast('Backup downloaded.'); },
+  import() { $('#imp').click(); },
+  reset() { if (confirm('Erase ALL planner data in this browser? Export a backup first if unsure.') && confirm('This cannot be undone. Erase everything?')) { S = DEF(); save(); render(); toast('Erased.'); } },
+  keysave() { const v = $('#s_key').value.trim(); if (!v) return toast('Paste a key first.'); localStorage.setItem(KEYAPI, v); $('#s_key').value = ''; toast('Key saved in this browser.'); render(); },
+  keyclear() { localStorage.removeItem(KEYAPI); toast('Key removed.'); render(); },
+  async keytest() { const k = localStorage.getItem(KEYAPI); if (!k) return toast('Save a key first.'); try { const r = await claudeParse('gym at 6', k, S.set.model); toast('Works. Claude read: ' + (r[0] ? r[0].t + ' at ' + tm12(r[0].s) : 'ok')); } catch (e) { toast('Test failed: ' + e.message); } }
+};
+V.addEventListener('click', e => { const el = e.target.closest('[data-a]'); if (!el || !V.contains(el)) return; if (el.matches('.wt input,.task input')) return; const f = A[el.dataset.a]; if (f) { e.preventDefault(); f(el, e); } });
+V.addEventListener('submit', e => {
+  const f = e.target.closest('form[data-form]'); if (!f) return; e.preventDefault();
+  const k = f.dataset.form, i = f.querySelector('input[type=text]'), v = (i && i.value || '').trim();
+  if (k === 'quick' || k === 'wadd') { if (!v) return; const d = k === 'wadd' ? f.dataset.date : ui.sel; const l = dayTasks(d); parseDay(v).forEach(t => l.push(t)); sortTasks(l); save(); render(); }
+  else if (k === 'nutri') { const c = +f.c.value || 0, p = +f.p.value || 0; if (!c && !p) return toast('Enter calories or protein.'); (S.nutri[ui.sel] = S.nutri[ui.sel] || []).push({ id: uid(), l: f.l.value.trim(), cal: c, pro: p }); save(); render(); }
+  else if (k === 'habit') { if (!v) return; S.habits.push({ id: uid(), name: v }); save(); render(); }
+  else if (k === 'goal') { if (!f.t.value.trim()) return; S.goals.push({ id: uid(), title: f.t.value.trim(), due: f.d.value, pct: 0, ms: [] }); save(); render(); }
+  else if (k === 'ms') { if (!v) return; S.goals.find(g => g.id === f.closest('.goal').dataset.id).ms.push({ id: uid(), t: v, done: false }); save(); render(); }
+  else if (k === 'wocreate') { S.workouts[ui.sel] = { name: f.n.value.trim() || 'Workout', groups: [blankGroup()] }; save(); render(); }
+});
+V.addEventListener('change', e => {
+  const t = e.target;
+  if (t.dataset.c === 'tdone') { const r = t.closest('[data-id]'), x = findTask(r.dataset.id, r.dataset.date); if (x) { x.done = t.checked; save(); render(); } }
+  else if (t.dataset.c === 'hchk') { const a = S.hlog[ui.sel] = S.hlog[ui.sel] || [], i = a.indexOf(t.dataset.id); if (t.checked && i < 0) a.push(t.dataset.id); if (!t.checked && i >= 0) a.splice(i, 1); save(); render(); }
+  else if (t.dataset.c === 'xdone') { const r = t.closest('tr'), g = S.workouts[ui.sel].groups.find(g => g.id === r.dataset.g), x = g.ex.find(x => x.id === r.dataset.x); x.done = t.checked; save(); refreshFig(); }
+  else if (t.dataset.c === 'msdel' || t.dataset.c === 'msdone') { const g = S.goals.find(g => g.id === t.closest('.goal').dataset.id), m = g.ms.find(m => m.id === t.closest('[data-ms]').dataset.ms); m.done = t.checked; save(); render(); }
+  else if (t.dataset.f && t.closest('tr[data-x]')) {
+    const r = t.closest('tr'), g = S.workouts[ui.sel].groups.find(g => g.id === r.dataset.g), x = g.ex.find(x => x.id === r.dataset.x); x[t.dataset.f] = t.value;
+    if (t.dataset.f === 'n') { const m = guessMuscle(t.value); if (m && !x.m) { x.m = m; r.querySelector('[data-f=m]').value = m; } }
+    save(); refreshFig();
+  }
+  else if (t.dataset.wf) { S.workouts[ui.sel][t.dataset.wf] = t.value; save(); }
+  else if (t.dataset.hn) { const hb = S.habits.find(x => x.id === t.dataset.hn); if (hb && t.value.trim()) { hb.name = t.value.trim(); save(); } }
+  else if (t.dataset.gf) { const g = S.goals.find(g => g.id === t.closest('.goal').dataset.id); g[t.dataset.gf] = t.dataset.gf === 'pct' ? +t.value : t.value; save(); if (t.dataset.gf === 'pct') render(); }
+  else if (t.dataset.sf) { const k = t.dataset.sf; S.set[k] = ['waterGoal', 'waterStep', 'calGoal', 'proGoal'].includes(k) ? (+t.value || DEF().set[k]) : t.value.trim() || DEF().set[k]; save(); header(); toast('Saved.'); }
+});
+V.addEventListener('input', e => { const t = e.target; if (t.dataset.gf === 'pct') { const b = t.closest('.goal').querySelector('.bar i'); if (b) b.style.width = t.value + '%'; } });
+/* drag a week-view task onto another day (mouse). On phones, tap a task and change its date instead. */
+let drag = null;
+V.addEventListener('dragstart', e => { const t = e.target.closest('.wt'); if (!t) return; drag = { id: t.dataset.id, date: t.dataset.date }; try { e.dataTransfer.setData('text/plain', t.dataset.id); e.dataTransfer.effectAllowed = 'move'; } catch (x) {} });
+V.addEventListener('dragover', e => { const d = e.target.closest('[data-drop]'); if (d && drag) { e.preventDefault(); document.querySelectorAll('.wd.over').forEach(x => x.classList.remove('over')); d.classList.add('over'); } });
+V.addEventListener('drop', e => { const d = e.target.closest('[data-drop]'); if (!d || !drag) return; e.preventDefault(); const to = d.dataset.drop, t = findTask(drag.id, drag.date); if (t && to !== drag.date) { S.tasks[drag.date] = S.tasks[drag.date].filter(x => x.id !== drag.id); const l = dayTasks(to); l.push(t); sortTasks(l); save(); } drag = null; render(); });
+V.addEventListener('dragend', () => { drag = null; document.querySelectorAll('.wd.over').forEach(x => x.classList.remove('over')); });
+$('#imp').addEventListener('change', e => {
+  const f = e.target.files[0]; if (!f) return; const r = new FileReader();
+  r.onload = () => { try { const j = JSON.parse(r.result); if (!j || j.v !== 1 || typeof j.tasks !== 'object') throw 0; if (!confirm('Replace everything in this browser with the backup?')) return; S = Object.assign(DEF(), j); S.set = Object.assign(DEF().set, j.set || {}); save(); render(); toast('Backup imported.'); } catch (x) { toast('That file is not a planner backup.'); } e.target.value = ''; };
+  r.readAsText(f);
+});
+document.addEventListener('visibilitychange', () => { if (!document.hidden) { header(); } });
+
+/* expose a tiny hook for testing */
+window.__planner = { get state() { return S; }, parseDay };
+drawBg(); render();
+})();
+</script>
+</body>
+</html>
